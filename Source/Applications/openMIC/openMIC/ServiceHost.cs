@@ -577,7 +577,15 @@ public class ServiceHost : ServiceHostBase
 
         // Check each node to see if they are available
         Task<bool>[] availabilityTasks = [.. pooledMachines
-            .Select((machine, index) => isLocal[index] ? Task.FromResult(true) : IsAvailableForQueueAsync(machine))];
+            .Select((machine, index) => isLocal[index] ? Task.FromResult(true) : IsAvailableForQueueAsync(machine))
+            .Select(async (task, i) =>
+            {
+                NodeCheckin checkin = nodeCheckins[i];
+                bool isAvailable = await task;
+                if (isAvailable)
+                    checkin.LastCheckin = DateTime.UtcNow;
+                return isAvailable;
+            })];
 
         try { await Task.WhenAll(availabilityTasks); }
         catch { /* We'll check the result of each task individually */ }
@@ -620,19 +628,18 @@ public class ServiceHost : ServiceHostBase
                 .GroupBy(item => item.index % availableMachines.Length, item => item.acronym)
                 .Select(grp => grp.ToArray())];
 
-            Task[] requestTasks = [.. requests.Select((request, requestIndex) =>
+            Task[] requestTasks = [.. requests.Select(async (request, requestIndex) =>
             {
                 int machineIndex = availableMachines[requestIndex];
                 string targetMachine = pooledMachines[machineIndex];
+
+                if (isLocal[machineIndex])
+                    await QueueTasksLocallyAsync(request, taskID, priority);
+                else
+                    await QueueTasksRemotelyAsync(targetMachine, request, taskID, priority);
+
                 NodeCheckin checkin = nodeCheckins[machineIndex];
-
-                Task queueTask = isLocal[machineIndex]
-                    ? QueueTasksLocallyAsync(request, taskID, priority)
-                    : QueueTasksRemotelyAsync(targetMachine, request, taskID, priority);
-
-                return queueTask.ContinueWith(
-                    _ => checkin.LastCheckin = DateTime.UtcNow,
-                    TaskContinuationOptions.NotOnFaulted);
+                checkin.LastCheckin = DateTime.UtcNow;
             })];
 
             try { await Task.WhenAll(requestTasks); }
