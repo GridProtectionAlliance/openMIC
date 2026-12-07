@@ -28,7 +28,7 @@ public class NodeCheckin
         set;
     }
 
-    [FieldDataType(System.Data.DbType.DateTime2)]
+    [FieldDataType(System.Data.DbType.DateTime2, GSF.Data.DatabaseType.SQLServer)]
     public DateTime LastCheckin
     {
         get;
