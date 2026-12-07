@@ -28,7 +28,7 @@ public class NodeCheckin
         set;
     }
 
-    [FieldDataType(System.Data.DbType.DateTime2)]
+    [FieldDataType(System.Data.DbType.DateTime2, GSF.Data.DatabaseType.SQLServer)]
     public DateTime LastCheckin
     {
         get;
@@ -75,8 +75,10 @@ public static partial class TableOperationsExtensions
             fromClause +
             "WHERE NOT EXISTS(SELECT * FROM NodeCheckin WHERE Url = {0} AND Task = {1})";
 
+        object lastCheckin = table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin);
+
         table.Connection.ExecuteNonQuery(insertQueryFormat,
-            record.Url, record.Task, record.LastCheckin, record.FailureReason, record.TasksQueued);
+            record.Url, record.Task, lastCheckin, record.FailureReason, record.TasksQueued);
     }
 
     private static void SafeUpdateByID(this TableOperations<NodeCheckin> table, NodeCheckin record)
@@ -87,14 +89,21 @@ public static partial class TableOperationsExtensions
             SET
                 Url = {1},
                 Task = {2},
-                LastCheckin = {3},
+                LastCheckin = CASE
+                    WHEN {3} IS NULL THEN LastCheckin
+                    ELSE {3}
+                END,
                 FailureReason {4},
                 TasksQueued = {5}
             WHERE ID = {0}
             """;
 
+        object lastCheckin = record.LastCheckin > DateTime.MinValue
+            ? table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin)
+            : DBNull.Value;
+
         table.Connection.ExecuteNonQuery(UpdateQueryFormat, record.ID,
-            record.Url, record.Task, record.LastCheckin, record.FailureReason, record.TasksQueued);
+            record.Url, record.Task, lastCheckin, record.FailureReason, record.TasksQueued);
     }
 
     private static void SafeUpdateByUniqueKey(this TableOperations<NodeCheckin> table, NodeCheckin record)
@@ -103,13 +112,20 @@ public static partial class TableOperationsExtensions
             """
             UPDATE NodeCheckin
             SET
-                LastCheckin = {2},
+                LastCheckin = CASE
+                    WHEN {2} IS NULL THEN LastCheckin
+                    ELSE {2}
+                END,
                 FailureReason = {3},
                 TasksQueued = {4}
             WHERE Url = {0} AND Task = {1}
             """;
 
+        object lastCheckin = record.LastCheckin > DateTime.MinValue
+            ? table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin)
+            : DBNull.Value;
+
         table.Connection.ExecuteNonQuery(UpdateQueryFormat, record.Url, record.Task,
-            record.LastCheckin, record.FailureReason, record.TasksQueued);
+            lastCheckin, record.FailureReason, record.TasksQueued);
     }
 }
