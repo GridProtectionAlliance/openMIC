@@ -89,8 +89,8 @@ public static partial class TableOperationsExtensions
             SET
                 Url = {1},
                 Task = {2},
-                LastCheckin = CASE {3}
-                    WHEN '0001-01-01' THEN LastCheckin
+                LastCheckin = CASE
+                    WHEN {3} IS NULL THEN LastCheckin
                     ELSE {3}
                 END,
                 FailureReason {4},
@@ -98,7 +98,9 @@ public static partial class TableOperationsExtensions
             WHERE ID = {0}
             """;
 
-        object lastCheckin = table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin);
+        object lastCheckin = record.LastCheckin > DateTime.MinValue
+            ? table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin)
+            : DBNull.Value;
 
         table.Connection.ExecuteNonQuery(UpdateQueryFormat, record.ID,
             record.Url, record.Task, lastCheckin, record.FailureReason, record.TasksQueued);
@@ -110,8 +112,8 @@ public static partial class TableOperationsExtensions
             """
             UPDATE NodeCheckin
             SET
-                LastCheckin = CASE {2}
-                    WHEN '0001-01-01' THEN LastCheckin
+                LastCheckin = CASE
+                    WHEN {2} IS NULL THEN LastCheckin
                     ELSE {2}
                 END,
                 FailureReason = {3},
@@ -119,7 +121,9 @@ public static partial class TableOperationsExtensions
             WHERE Url = {0} AND Task = {1}
             """;
 
-        object lastCheckin = table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin);
+        object lastCheckin = record.LastCheckin > DateTime.MinValue
+            ? table.GetInterpretedFieldValue(nameof(record.LastCheckin), record.LastCheckin)
+            : DBNull.Value;
 
         table.Connection.ExecuteNonQuery(UpdateQueryFormat, record.Url, record.Task,
             lastCheckin, record.FailureReason, record.TasksQueued);
